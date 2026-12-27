@@ -36,6 +36,13 @@
   .suit{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:10px}
   .suit button{height:42px;padding:0;background:#fff;color:#000;font-weight:600}
   .suit button[aria-pressed=true]{background:var(--gold)}
+  #why{text-align:left;margin-top:12px;font-size:.92rem;line-height:1.45}
+  #why p{margin:0 0 8px}
+  #why table{width:100%;border-collapse:collapse;margin-top:10px}
+  #why th,#why td{padding:6px 2px;border-top:1px solid var(--line);text-align:right}
+  #why th{color:var(--dim);font-weight:600}
+  #why td:first-child,#why th:first-child{text-align:left}
+  #why tr.pick td{color:var(--gold);font-weight:700}
   [hidden]{display:none!important}
 </style>
 </head>
@@ -55,6 +62,7 @@
   <div id="out" aria-live="polite"></div>
   <button class="action" id="howBtn" hidden></button>
   <ul id="how" hidden></ul>
+  <div id="why" hidden></div>
 </div>
 <div class="row">
   <label class="scan">📷 Scan cards
@@ -153,6 +161,41 @@ function renderHow(items) {
   }));
 }
 
+// The crib estimate is random, so keep one result per set of cards.
+let memo = {};
+function options() {
+  const key = picked.join() + isCrib;
+  if (memo.key !== key) memo = { key, list: bestDiscard(picked, isCrib) };
+  return memo.list;
+}
+
+const pts = n => n + (n === 1 ? " point" : " points");
+const names = cards => cards.map(show).join(" ");
+
+function renderWhy(all) {
+  // Skip choices that only swap suits, such as 5♥ for 5♦.
+  const key = o => o.toss.map(c => c.slice(0, -1)).sort().join();
+  const list = all.filter((o, i) => all.findIndex(p => key(p) === key(o)) === i);
+  const [best, next] = list;
+  const sign = isCrib ? "+" : "−";
+  const cuts = bestCuts(best.keep, picked).map(c => `${c.rank} (${pts(c.points)}, ${c.count} left)`).join(", ");
+  const gap = best.value - next.value;
+  const lines = [
+    `Keeping ${names(best.keep)} gives you <b>${pts(held(best.keep))}</b> before the cut, and ${best.hand.toFixed(1)} on average after it.`,
+    isCrib
+      ? `It's your crib, so what you throw still scores for you: about ${best.crib.toFixed(1)} points on average.`
+      : `It's their crib, so what you throw helps them: about ${best.crib.toFixed(1)} points on average.`,
+    `Best cuts for you: ${cuts}.`,
+    gap < 0.3
+      ? `It's close: throwing ${names(next.toss)} is nearly as good.`
+      : `That's ${gap.toFixed(1)} points better on average than the next choice, throwing ${names(next.toss)}.`,
+  ];
+  const rows = list.slice(0, 3).map((o, i) =>
+    `<tr class="${i ? "" : "pick"}"><td>${names(o.toss)}</td><td>${o.hand.toFixed(1)}</td><td>${sign}${o.crib.toFixed(1)}</td><td>${o.value.toFixed(1)}</td></tr>`).join("");
+  $("why").innerHTML = lines.map(l => `<p>${l}</p>`).join("") +
+    `<table><tr><th>Throw</th><th>Hand</th><th>Crib</th><th>Net</th></tr>${rows}</table>`;
+}
+
 function render() {
   const counting = mode === "count", out = $("out");
   for (const b of document.querySelectorAll("[data-card]")) b.setAttribute("aria-pressed", picked.includes(b.dataset.card));
@@ -165,7 +208,7 @@ function render() {
     ? (isCrib ? "A crib only scores a flush if all 5 cards match suit." : "A hand can score a flush with its 4 cards alone.")
     : "Whose crib your discard goes into.";
   renderSlots();
-  $("howBtn").hidden = $("how").hidden = true;
+  $("howBtn").hidden = $("how").hidden = $("why").hidden = true;
   if (picked.length < 5) {
     out.innerHTML = `<span class="sub">${!counting ? "Add your 5 or 6 cards" : picked.length < 4 ? "Add your 4 cards" : "Now add the cut card"}</span>`;
     return;
@@ -179,7 +222,11 @@ function render() {
     $("how").hidden = !open || !total;
     renderHow(items);
   } else {
-    const best = bestDiscard(picked, isCrib)[0];
+    const list = options(), best = list[0];
+    $("howBtn").hidden = false;
+    $("howBtn").textContent = open ? "Show less" : "Why this throw?";
+    $("why").hidden = !open;
+    renderWhy(list);
     out.innerHTML = `<span class="big">Throw ${best.toss.map(show).join(" ")}</span><span class="sub">Keep ${best.keep.map(show).join(" ")} (averages ${best.hand.toFixed(1)})</span>`;
   }
 }

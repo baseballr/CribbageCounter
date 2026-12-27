@@ -54,6 +54,22 @@ function explain(hand, cut, isCrib = false) {
   return items;
 }
 
+// Points the kept cards are sure to score, before the cut.
+function held(keep) {
+  return explain(keep.slice(0, 3), keep[3])
+    .filter(x => !x.label.startsWith("Nobs"))
+    .reduce((t, x) => t + (x.label === "Flush" ? 4 : x.points), 0);
+}
+
+// The three card ranks that help the kept hand most.
+function bestCuts(keep, seen) {
+  return RANKS.map(r => {
+    const scores = DECK.filter(c => c.slice(0, -1) === r && !seen.includes(c))
+      .map(cut => score(keep, cut).total);
+    return { rank: r, count: scores.length, points: Math.max(...scores) };
+  }).filter(x => x.count).sort((a, b) => b.points - a.points).slice(0, 3);
+}
+
 // cards: 5 (three players) or 6 (two players)
 function bestDiscard(cards, myCrib, trials = 3000) {
   const unseen = DECK.filter(c => !cards.includes(c));
@@ -76,4 +92,4 @@ function bestDiscard(cards, myCrib, trials = 3000) {
   return results.sort((a, b) => b.value - a.value);
 }
 
-if (typeof module !== "undefined") module.exports = { score, explain, bestDiscard, DECK };
+if (typeof module !== "undefined") module.exports = { score, explain, held, bestCuts, bestDiscard, DECK };
