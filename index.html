@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cribbage Counter</title>
+<style>
+  body{font-family:system-ui,sans-serif;margin:0 auto;padding:12px;max-width:480px;background:#0f3d2e;color:#fff}
+  h1{font-size:1.3rem;margin:4px 0 12px}
+  button{font:inherit;border:0;border-radius:6px;cursor:pointer}
+  .bar{display:flex;gap:8px;margin-bottom:10px}
+  .bar button{flex:1;padding:10px;background:#1d5c47;color:#fff}
+  .bar button[aria-pressed=true]{background:#f4c542;color:#000;font-weight:600}
+  #grid{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+  #grid button{padding:8px 0;background:#fff;color:#000;font-size:1.05rem}
+  #grid button.red{color:#c4122f}
+  #grid button[aria-pressed=true]{background:#f4c542}
+  #out{position:sticky;bottom:0;background:#08251c;padding:12px;margin-top:10px;border-radius:8px}
+  #out strong{font-size:1.6rem}
+  label{display:block;margin-bottom:10px}
+</style>
+</head>
+<body>
+<h1>Cribbage Counter</h1>
+<div class="bar">
+  <button id="count" aria-pressed="true">Count</button>
+  <button id="discard" aria-pressed="false">Discard</button>
+  <button id="clear">Clear</button>
+</div>
+<label><input type="checkbox" id="crib"> <span id="cribLabel"></span></label>
+<div id="grid"></div>
+<div id="out" aria-live="polite"></div>
+<script src="cribbage.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const ICON = { S: "♠", H: "♥", D: "♦", C: "♣" };
+const show = c => c.slice(0, -1) + ICON[c.slice(-1)];
+let mode = "count", picked = [];
+
+for (const card of DECK) {
+  const b = document.createElement("button");
+  b.textContent = show(card);
+  b.dataset.card = card;
+  if ("HD".includes(card.slice(-1))) b.className = "red";
+  b.onclick = () => {
+    if (picked.includes(card)) picked = picked.filter(c => c !== card);
+    else if (picked.length < (mode === "count" ? 5 : 6)) picked.push(card);
+    render();
+  };
+  $("grid").append(b);
+}
+
+function setMode(m) { mode = m; picked = []; $("crib").checked = false; render(); }
+$("count").onclick = () => setMode("count");
+$("discard").onclick = () => setMode("discard");
+$("clear").onclick = () => { picked = []; render(); };
+$("crib").onchange = render;
+
+function render() {
+  for (const b of $("grid").children) b.setAttribute("aria-pressed", picked.includes(b.dataset.card));
+  for (const m of ["count", "discard"]) $(m).setAttribute("aria-pressed", mode === m);
+  $("cribLabel").textContent = mode === "count" ? "Counting a crib" : "It's my crib";
+  const list = picked.map(show).join(" ");
+  const out = $("out");
+  if (mode === "count") {
+    if (picked.length < 5) {
+      out.textContent = (picked.length < 4 ? "Tap your 4 cards. " : "Now tap the cut card. ") + list;
+      return;
+    }
+    const r = score(picked.slice(0, 4), picked[4], $("crib").checked);
+    const detail = Object.entries(r.parts).filter(([, v]) => v).map(([k, v]) => k + " " + v).join(", ");
+    out.innerHTML = `<strong>${r.total} points</strong><br>${picked.slice(0, 4).map(show).join(" ")} | cut ${show(picked[4])}<br>${detail}`;
+  } else {
+    if (picked.length < 5) { out.textContent = "Tap all 5 or 6 cards. " + list; return; }
+    const best = bestDiscard(picked, $("crib").checked)[0];
+    out.innerHTML = `<strong>Throw ${best.toss.map(show).join(" ")}</strong><br>Keep ${best.keep.map(show).join(" ")}<br>Hand averages ${best.hand.toFixed(1)}`;
+  }
+}
+render();
+</script>
+</body>
+</html>
