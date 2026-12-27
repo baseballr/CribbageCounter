@@ -30,6 +30,30 @@ function score(hand, cut, isCrib = false) {
   return { total: Object.values(p).reduce((a, b) => a + b), parts: p };
 }
 
+// Every scoring combination, in the order you'd count them at the table.
+function explain(hand, cut, isCrib = false) {
+  const cards = [...hand, cut].sort((a, b) => rank(a) - rank(b));
+  const items = [];
+  const add = (label, used, points) => items.push({ label, cards: used, points });
+  for (let k = 2; k <= 5; k++)
+    for (const c of combos(cards, k))
+      if (c.reduce((t, x) => t + Math.min(rank(x), 10), 0) === 15) add("Fifteen", c, 2);
+  for (const c of combos(cards, 2))
+    if (rank(c[0]) === rank(c[1])) add("Pair", c, 2);
+  for (const k of [5, 4, 3]) {
+    const runs = combos(cards, k).filter(c => c.every((x, i) => rank(x) === rank(c[0]) + i));
+    for (const c of runs) add("Run of " + k, c, k);
+    if (runs.length) break;
+  }
+  if (hand.every(c => suit(c) === suit(hand[0]))) {
+    if (suit(cut) === suit(hand[0])) add("Flush", cards, 5);
+    else if (!isCrib) add("Flush", hand, 4);
+  }
+  const jack = "J" + suit(cut);
+  if (hand.includes(jack)) add("Nobs (jack matches the cut suit)", [jack], 1);
+  return items;
+}
+
 // cards: 5 (three players) or 6 (two players)
 function bestDiscard(cards, myCrib, trials = 3000) {
   const unseen = DECK.filter(c => !cards.includes(c));
@@ -52,4 +76,4 @@ function bestDiscard(cards, myCrib, trials = 3000) {
   return results.sort((a, b) => b.value - a.value);
 }
 
-if (typeof module !== "undefined") module.exports = { score, bestDiscard };
+if (typeof module !== "undefined") module.exports = { score, explain, bestDiscard, DECK };

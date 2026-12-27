@@ -5,68 +5,100 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Cribbage Counter</title>
 <style>
-  body{font-family:system-ui,sans-serif;margin:0 auto;padding:12px;max-width:480px;background:#0f3d2e;color:#fff}
-  h1{font-size:1.3rem;margin:4px 0 12px}
-  button{font:inherit;border:0;border-radius:6px;cursor:pointer}
-  .bar{display:flex;gap:8px;margin-bottom:10px}
-  .bar button{flex:1;padding:10px;background:#1d5c47;color:#fff}
-  .bar button[aria-pressed=true]{background:#f4c542;color:#000;font-weight:600}
-  #grid{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
-  #grid button{padding:8px 0;background:#fff;color:#000;font-size:1.05rem}
-  #grid button.red{color:#c4122f}
-  #grid button[aria-pressed=true]{background:#f4c542}
-  #out{position:sticky;bottom:0;background:#08251c;padding:12px;margin-top:10px;border-radius:8px}
-  #out strong{font-size:1.6rem}
-  label{display:block;margin-bottom:10px}
-  .scan{background:#f4c542;color:#000;font-weight:600;text-align:center;padding:14px;border-radius:6px;cursor:pointer}
+  :root{--bg:#0d2f24;--panel:#143f31;--line:#2a5c4a;--gold:#f4c542;--dim:#a8c4ba}
+  *{box-sizing:border-box}
+  body{font-family:system-ui,sans-serif;margin:0 auto;padding:16px;max-width:460px;background:var(--bg);color:#fff}
+  h1{font-size:1.25rem;margin:0 0 14px;text-align:center}
+  button{font:inherit;border:0;border-radius:8px;cursor:pointer;touch-action:manipulation}
+  .seg{display:flex;gap:4px;padding:4px;background:var(--panel);border-radius:12px;margin-bottom:10px}
+  .seg button{flex:1;padding:10px;background:none;color:var(--dim);font-weight:600}
+  .seg button[aria-pressed=true]{background:var(--gold);color:#000}
+  .hint{font-size:.85rem;color:var(--dim);margin:0 2px 10px}
+  .panel{background:var(--panel);border-radius:14px;padding:14px;margin-bottom:12px;text-align:center}
+  .slots{display:flex;justify-content:center;gap:6px;margin-bottom:8px}
+  .slot{width:46px;height:64px;border-radius:7px;border:2px dashed var(--line);display:flex;align-items:center;justify-content:center;font-size:1.05rem;font-weight:700;padding:0;background:none;color:#000}
+  .slot.full{background:#fff;border:2px solid #fff}
+  .slot.cut{border-color:var(--gold);border-width:3px;margin-left:10px}
+  .red{color:#c4122f!important}
+  .big{font-size:2rem;font-weight:700;display:block}
+  .sub{color:var(--dim);font-size:.9rem}
+  .action{margin-top:10px;padding:10px 16px;background:var(--line);color:#fff}
+  #how{list-style:none;padding:0;margin:12px 0 0;text-align:left}
+  #how li{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+  #how b{white-space:nowrap;color:var(--gold)}
+  #how small{display:block;color:var(--dim);font-size:.95rem}
+  .row{display:flex;gap:8px;margin-bottom:8px}
+  .scan{flex:1;background:var(--gold);color:#000;font-weight:700;text-align:center;padding:13px;border-radius:10px;cursor:pointer}
   .scan input{position:absolute;opacity:0;width:1px;height:1px}
-  #status{margin:0 0 10px}
+  #clear{padding:0 18px;background:var(--panel);color:#fff}
+  #status{margin:0 0 10px;font-size:.9rem;color:var(--gold)}
   #status:empty{display:none}
-  #cutPick button{padding:8px 10px;margin:8px 4px 0 0}
-  #cutPick button[aria-pressed=true]{background:#f4c542}
+  .suit{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:10px}
+  .suit button{height:42px;padding:0;background:#fff;color:#000;font-weight:600}
+  .suit button[aria-pressed=true]{background:var(--gold)}
+  [hidden]{display:none!important}
 </style>
 </head>
 <body>
 <h1>Cribbage Counter</h1>
-<div class="bar">
-  <button id="count" aria-pressed="true">Count</button>
-  <button id="discard" aria-pressed="false">Discard</button>
+<div class="seg">
+  <button id="count" aria-pressed="true">Count points</button>
+  <button id="discard" aria-pressed="false">What to discard</button>
+</div>
+<div class="seg">
+  <button id="opt0"></button>
+  <button id="opt1"></button>
+</div>
+<p class="hint" id="hint"></p>
+<div class="panel">
+  <div class="slots" id="slots"></div>
+  <div id="out" aria-live="polite"></div>
+  <button class="action" id="howBtn" hidden></button>
+  <ul id="how" hidden></ul>
+</div>
+<div class="row">
+  <label class="scan">📷 Scan cards
+    <input type="file" id="photo" accept="image/*" capture="environment">
+  </label>
   <button id="clear">Clear</button>
 </div>
-<label><input type="checkbox" id="crib"> <span id="cribLabel"></span></label>
-<label class="scan">📷 Scan cards
-  <input type="file" id="photo" accept="image/*" capture="environment">
-</label>
 <p id="status" aria-live="polite"></p>
 <div id="grid"></div>
-<div id="out" aria-live="polite"></div>
-<div id="cutPick"></div>
 <script src="cribbage.js"></script>
 <script src="camera.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const ICON = { S: "♠", H: "♥", D: "♦", C: "♣" };
 const show = c => c.slice(0, -1) + ICON[c.slice(-1)];
-let mode = "count", picked = [];
+let mode = "count", picked = [], isCrib = false, open = false;
+const red = c => "HD".includes(c.slice(-1));
 
-for (const card of DECK) {
-  const b = document.createElement("button");
-  b.textContent = show(card);
-  b.dataset.card = card;
-  if ("HD".includes(card.slice(-1))) b.className = "red";
-  b.onclick = () => {
-    if (picked.includes(card)) picked = picked.filter(c => c !== card);
-    else if (picked.length < (mode === "count" ? 5 : 6)) picked.push(card);
-    render();
-  };
-  $("grid").append(b);
+for (const s of SUITS) {
+  const row = document.createElement("div");
+  row.className = "suit";
+  for (const r of RANKS) {
+    const card = r + s, b = document.createElement("button");
+    b.textContent = show(card);
+    b.dataset.card = card;
+    if (red(card)) b.className = "red";
+    b.onclick = () => {
+      if (picked.includes(card)) picked = picked.filter(c => c !== card);
+      else if (picked.length < (mode === "count" ? 5 : 6)) picked.push(card);
+      render();
+    };
+    row.append(b);
+  }
+  $("grid").append(row);
 }
 
-function setMode(m) { mode = m; picked = []; $("crib").checked = false; $("status").textContent = ""; render(); }
+function reset() { picked = []; open = false; $("status").textContent = ""; }
+function setMode(m) { mode = m; isCrib = false; reset(); render(); }
 $("count").onclick = () => setMode("count");
 $("discard").onclick = () => setMode("discard");
-$("clear").onclick = () => { picked = []; $("status").textContent = ""; render(); };
-$("crib").onchange = render;
+$("clear").onclick = () => { reset(); render(); };
+$("opt0").onclick = () => { isCrib = false; render(); };
+$("opt1").onclick = () => { isCrib = true; render(); };
+$("howBtn").onclick = () => { open = !open; render(); };
 
 $("photo").onchange = async e => {
   const file = e.target.files[0];
@@ -86,7 +118,7 @@ $("photo").onchange = async e => {
     }
     say(found.length < 5 ? `Found ${found.length} cards. Tap the missing ones, or retake closer.`
       : found.length > max ? `Found ${found.length} cards, kept ${max}. Check them.`
-      : "Check the cards, and tap any wrong one to fix it.");
+      : "Check the cards. To fix one, unselect it below and pick the right one.");
     render();
   } catch (err) {
     console.error(err);
@@ -94,39 +126,61 @@ $("photo").onchange = async e => {
   }
 };
 
-// Lets you correct which card is the cut.
-function renderCutPick() {
-  $("cutPick").replaceChildren();
-  if (mode !== "count" || picked.length !== 5) return;
-  $("cutPick").append("Cut card: ");
-  for (const card of [...picked].sort()) {
-    const b = document.createElement("button");
-    b.textContent = show(card);
-    b.setAttribute("aria-pressed", card === picked[4]);
-    b.onclick = () => { picked = [...picked.filter(c => c !== card), card]; render(); };
-    $("cutPick").append(b);
-  }
+// Card slots. In count mode, tap a filled slot to make it the cut card.
+function renderSlots() {
+  const counting = mode === "count";
+  const n = counting ? 5 : Math.max(5, picked.length);
+  $("slots").replaceChildren(...Array.from({ length: n }, (_, i) => {
+    const card = picked[i], b = document.createElement("button");
+    b.className = "slot" + (card ? " full" : "") + (card && red(card) ? " red" : "") + (counting && i === 4 ? " cut" : "");
+    b.textContent = card ? show(card) : counting && i === 4 ? "✂️" : "";
+    if (card) b.onclick = () => {
+      if (counting && picked.length === 5 && i !== 4) picked = [...picked.filter(c => c !== card), card];
+      else picked.splice(i, 1);
+      render();
+    };
+    return b;
+  }));
+}
+
+function renderHow(items) {
+  let total = 0;
+  $("how").replaceChildren(...items.map(x => {
+    total += x.points;
+    const li = document.createElement("li");
+    li.innerHTML = `<span>${x.label}<small>${x.cards.map(show).join(" ")}</small></span><b>+${x.points} = ${total}</b>`;
+    return li;
+  }));
 }
 
 function render() {
-  renderCutPick();
-  for (const b of $("grid").children) b.setAttribute("aria-pressed", picked.includes(b.dataset.card));
+  const counting = mode === "count", out = $("out");
+  for (const b of document.querySelectorAll("[data-card]")) b.setAttribute("aria-pressed", picked.includes(b.dataset.card));
   for (const m of ["count", "discard"]) $(m).setAttribute("aria-pressed", mode === m);
-  $("cribLabel").textContent = mode === "count" ? "Counting a crib" : "It's my crib";
-  const list = picked.map(show).join(" ");
-  const out = $("out");
-  if (mode === "count") {
-    if (picked.length < 5) {
-      out.textContent = (picked.length < 4 ? "Tap your 4 cards. " : "Now tap the cut card. ") + list;
-      return;
-    }
-    const r = score(picked.slice(0, 4), picked[4], $("crib").checked);
-    const detail = Object.entries(r.parts).filter(([, v]) => v).map(([k, v]) => k + " " + v).join(", ");
-    out.innerHTML = `<strong>${r.total} points</strong><br>${picked.slice(0, 4).map(show).join(" ")} | cut ${show(picked[4])}<br>${detail}`;
+  $("opt0").textContent = counting ? "My hand" : "Their crib";
+  $("opt1").textContent = counting ? "The crib" : "My crib";
+  $("opt0").setAttribute("aria-pressed", !isCrib);
+  $("opt1").setAttribute("aria-pressed", isCrib);
+  $("hint").textContent = counting
+    ? (isCrib ? "A crib only scores a flush if all 5 cards match suit." : "A hand can score a flush with its 4 cards alone.")
+    : "Whose crib your discard goes into.";
+  renderSlots();
+  $("howBtn").hidden = $("how").hidden = true;
+  if (picked.length < 5) {
+    out.innerHTML = `<span class="sub">${!counting ? "Add your 5 or 6 cards" : picked.length < 4 ? "Add your 4 cards" : "Now add the cut card"}</span>`;
+    return;
+  }
+  if (counting) {
+    const items = explain(picked.slice(0, 4), picked[4], isCrib);
+    const total = items.reduce((t, x) => t + x.points, 0);
+    out.innerHTML = `<span class="big">${total} points</span><span class="sub">Gold border is the cut. Tap another card to change it.</span>`;
+    $("howBtn").hidden = !total;
+    $("howBtn").textContent = open ? "Hide breakdown" : "Show how";
+    $("how").hidden = !open || !total;
+    renderHow(items);
   } else {
-    if (picked.length < 5) { out.textContent = "Tap all 5 or 6 cards. " + list; return; }
-    const best = bestDiscard(picked, $("crib").checked)[0];
-    out.innerHTML = `<strong>Throw ${best.toss.map(show).join(" ")}</strong><br>Keep ${best.keep.map(show).join(" ")}<br>Hand averages ${best.hand.toFixed(1)}`;
+    const best = bestDiscard(picked, isCrib)[0];
+    out.innerHTML = `<span class="big">Throw ${best.toss.map(show).join(" ")}</span><span class="sub">Keep ${best.keep.map(show).join(" ")} (averages ${best.hand.toFixed(1)})</span>`;
   }
 }
 render();
