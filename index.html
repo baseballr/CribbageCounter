@@ -43,11 +43,78 @@
   #why th{color:var(--dim);font-weight:600}
   #why td:first-child,#why th:first-child{text-align:left}
   #why tr.pick td{color:var(--gold);font-weight:700}
+  .help{display:flex;justify-content:center;gap:8px;margin:-6px 0 12px}
+  .help button{padding:5px 12px;font-size:.85rem;background:var(--panel);color:var(--dim)}
+  dialog{width:min(440px,94vw);max-height:85vh;padding:0 16px 16px;border:1px solid var(--line);border-radius:14px;background:var(--panel);color:#fff;line-height:1.45;overflow:auto}
+  dialog::backdrop{background:rgba(0,0,0,.65)}
+  dialog h2{font-size:1.15rem}
+  dialog h3{font-size:1rem;color:var(--gold);margin:18px 0 6px}
+  dialog ol,dialog ul{padding-left:20px;margin:0}
+  dialog li{margin-bottom:5px}
+  dialog form{position:sticky;top:0;float:right;padding-top:12px}
+  dialog form button{padding:6px 12px;background:var(--gold);color:#000;font-weight:600}
   [hidden]{display:none!important}
 </style>
 </head>
 <body>
 <h1>Cribbage Counter</h1>
+<div class="help">
+  <button data-open="playDlg">How to play</button>
+  <button data-open="rulesDlg">Rules</button>
+</div>
+
+<dialog id="playDlg">
+  <form method="dialog"><button>Close</button></form>
+  <h2>How to play</h2>
+  <p>Be the first to <b>121 points</b>. You score while playing cards (pegging), then by counting hands.</p>
+  <h3>2 players</h3>
+  <ul>
+    <li>Deal <b>6 cards</b> each.</li>
+    <li>Each player puts <b>2 cards</b> in the crib.</li>
+    <li>The non-dealer plays first and counts first.</li>
+    <li>The deal switches every round.</li>
+  </ul>
+  <h3>3 players</h3>
+  <ul>
+    <li>Deal <b>5 cards</b> each, plus <b>1 card</b> straight to the crib.</li>
+    <li>Each player puts <b>1 card</b> in the crib.</li>
+    <li>The player left of the dealer plays first and counts first. Go clockwise.</li>
+    <li>The deal passes to the left every round.</li>
+  </ul>
+  <p>Either way, everyone keeps 4 cards and the crib has 4. The crib belongs to the dealer.</p>
+</dialog>
+
+<dialog id="rulesDlg">
+  <form method="dialog"><button>Close</button></form>
+  <h2>Rules</h2>
+  <p>Aces count 1. Jacks, queens and kings count 10.</p>
+  <h3>Each round</h3>
+  <ol>
+    <li><b>Deal</b> and put your discards in the crib face down.</li>
+    <li><b>Cut:</b> another player cuts the deck and the dealer flips the top card. If it's a jack, the dealer scores 2.</li>
+    <li><b>Peg:</b> take turns playing one card, saying the running total. It can't pass 31.</li>
+    <li>If you can't play, say "Go". The others keep playing while they can. Then the total restarts at 0, led by the next player after whoever played last. Repeat until all cards are played.</li>
+    <li><b>Count hands:</b> starting left of the dealer, each hand uses its 4 cards plus the cut card. The dealer goes last.</li>
+    <li><b>Count the crib</b> for the dealer, then pass the deal.</li>
+  </ol>
+  <p>The game ends as soon as someone reaches 121, even mid-round.</p>
+  <h3>Pegging points</h3>
+  <ul>
+    <li>Total of 15: 2</li>
+    <li>Total of exactly 31: 2</li>
+    <li>Last card under 31 (a go, or the final card): 1</li>
+    <li>Pair: 2. Three in a row: 6. Four in a row: 12</li>
+    <li>Run of 3 or more among the latest cards, in any order: 1 per card</li>
+  </ul>
+  <h3>Counting hands and the crib</h3>
+  <ul>
+    <li>Each set of cards adding to 15: 2</li>
+    <li>Each pair: 2 (three of a kind is 6, four is 12)</li>
+    <li>Run of 3 or more: 1 per card. Count each different run.</li>
+    <li>Flush: 4 if your hand's 4 cards match suit, 5 with the cut. The crib needs all 5.</li>
+    <li>Nobs: a jack in your hand or crib matching the cut's suit: 1</li>
+  </ul>
+</dialog>
 <div class="seg">
   <button id="count" aria-pressed="true">Count points</button>
   <button id="discard" aria-pressed="false">What to discard</button>
@@ -230,6 +297,8 @@ function render() {
     out.innerHTML = `<span class="big">Throw ${best.toss.map(show).join(" ")}</span><span class="sub">Keep ${best.keep.map(show).join(" ")} (averages ${best.hand.toFixed(1)})</span>`;
   }
 }
+for (const b of document.querySelectorAll("[data-open]"))
+  b.onclick = () => $(b.dataset.open).showModal();
 render();
 </script>
 </body>
