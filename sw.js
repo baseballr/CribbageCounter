@@ -1,5 +1,5 @@
-const APP = "app-v1", LIB = "lib-v1";
-const FILES = ["./", "index.html", "cribbage.js", "camera.js", "practice.js", "offline.js",
+const APP = "app-v2", LIB = "lib-v1";
+const FILES = ["./", "index.html", "cribbage.js", "camera.js", "live.js", "practice.js", "offline.js",
   "manifest.webmanifest", "icon-192.png", "icon-512.png"];
 
 self.addEventListener("install", e => {

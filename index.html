@@ -66,6 +66,12 @@
   #pHow small{display:block;color:var(--dim);font-size:.95rem}
   footer{text-align:center;margin-top:16px}
   footer button{padding:8px 14px;background:var(--panel);color:#fff}
+  .scan{font:inherit;font-weight:700}
+  #liveDlg{padding:12px;text-align:center}
+  #liveVideo{width:100%;max-height:55vh;object-fit:contain;background:#000;border-radius:8px}
+  #liveCards{font-size:1.4rem;font-weight:700;min-height:1.5em;margin:6px 0}
+  #liveCancel{padding:0 18px;background:var(--line);color:#fff}
+  #liveUse:disabled{opacity:.4}
   [hidden]{display:none!important}
 </style>
 </head>
@@ -147,12 +153,19 @@
   <div id="why" hidden></div>
 </div>
 <div class="row">
-  <label class="scan">📷 Scan cards
+  <button class="scan" id="liveBtn">🎥 Live scan</button>
+  <label class="scan">📷 Take photo
     <input type="file" id="photo" accept="image/*" capture="environment">
   </label>
   <button id="clear">Clear</button>
 </div>
 <p id="status" aria-live="polite"></p>
+<dialog id="liveDlg">
+  <video id="liveVideo" playsinline muted></video>
+  <p id="liveNote" aria-live="polite"></p>
+  <p id="liveCards"></p>
+  <div class="row"><button class="scan" id="liveUse">Use these</button><button id="liveCancel">Cancel</button></div>
+</dialog>
 <div id="grid"></div>
 </div>
 
@@ -177,6 +190,7 @@
 </footer>
 <script src="cribbage.js"></script>
 <script src="camera.js"></script>
+<script src="live.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const ICON = { S: "♠", H: "♥", D: "♦", C: "♣" };
@@ -232,22 +246,31 @@ $("photo").onchange = async e => {
   try {
     const found = await detectCards(file, (i, n) => say(`Reading cards… look ${i} of ${n}`));
     if (mode !== scanMode) return;
-    const max = mode === "count" ? 5 : 6;
-    let cards = found.slice(0, max);
-    picked = inPhotoOrder(cards).map(c => c.name);
-    if (mode === "count" && cards.length === 5) {
-      const cut = guessCut(cards);
-      picked = [...picked.filter(c => c !== cut), cut];
-    }
-    say(found.length < 5 ? `Found ${found.length} cards. Tap the missing ones, or retake closer.`
-      : found.length > max ? `Found ${found.length} cards, kept ${max}. Check them.`
-      : "Check the cards. To fix one, unselect it below and pick the right one.");
-    render();
+    applyCards(found);
   } catch (err) {
     console.error(err);
     say("Couldn't read the photo. Check your connection and try again, or tap the cards in.");
   }
 };
+
+// Put scanned cards in the slots, from a photo or the live camera.
+function applyCards(found) {
+  const max = mode === "count" ? 5 : 6;
+  const cards = found.slice(0, max);
+  picked = inPhotoOrder(cards).map(c => c.name);
+  if (mode === "count" && cards.length === 5) {
+    const cut = guessCut(cards);
+    picked = [...picked.filter(c => c !== cut), cut];
+  }
+  $("status").textContent = found.length < 5 ? `Found ${found.length} cards. Tap the missing ones, or scan again.`
+    : found.length > max ? `Found ${found.length} cards, kept ${max}. Check them.`
+    : "Check the cards. To fix one, unselect it below and pick the right one.";
+  render();
+}
+$("liveBtn").onclick = () => liveScan(
+  () => mode === "count" ? [5, 5] : [5, 6],
+  found => { if (found.length) applyCards(found); });
+if (!navigator.mediaDevices?.getUserMedia) $("liveBtn").hidden = true;
 
 // Card slots. In count mode, tap a filled slot to make it the cut card.
 function renderSlots() {

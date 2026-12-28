@@ -39,4 +39,10 @@ assert.deepStrictEqual(seen.map(c => c.name), ["10S"]);
 const order = list => cam.inPhotoOrder(list).map(c => c.name).join();
 assert.strictEqual(order([{ name: "b", x: 200, y: 5 }, { name: "a", x: 10, y: 9 }]), "a,b");
 assert.strictEqual(order([{ name: "b", x: 5, y: 300 }, { name: "a", x: 30, y: 10 }]), "a,b");
+// Live scan only trusts cards seen in two or more frames.
+global.toCards = cam.toCards;
+const { settle } = require("./live.js");
+const frames = [[{ ...box, cls: 0, score: 0.5 }], [{ ...box, cls: 1, score: 0.9 }], [{ ...box, cls: 1, score: 0.8 }]];
+assert.deepStrictEqual(settle(frames, ["QS", "10S"]).map(c => c.name), ["10S"]);
+assert.strictEqual(settle(frames.slice(0, 2), ["QS", "10S"]).length, 0);
 console.log("All tests passed");

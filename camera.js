@@ -144,6 +144,12 @@ function inPhotoOrder(cards) {
   return [...cards].sort((a, b) => a[axis] - b[axis]);
 }
 
+// One look at one part of an image.
+async function detectBoxes(session, img, tile, width, height) {
+  const result = await session.run({ [session.inputNames[0]]: toTensor(img, tile) });
+  return toPhoto(decode(result[session.outputNames[0]]), tile, width, height);
+}
+
 async function detectCards(file, progress = () => {}) {
   const { session, names } = await loadModel();
   const img = await createImageBitmap(file, { imageOrientation: "from-image" });
@@ -151,8 +157,7 @@ async function detectCards(file, progress = () => {}) {
   for (const [i, tile] of list.entries()) {
     progress(i + 1, list.length);
     await new Promise(r => setTimeout(r)); // let the screen update
-    const result = await session.run({ [session.inputNames[0]]: toTensor(img, tile) });
-    boxes.push(...toPhoto(decode(result[session.outputNames[0]]), tile, img.width, img.height));
+    boxes.push(...await detectBoxes(session, img, tile, img.width, img.height));
   }
   return toCards(boxes, names);
 }
