@@ -191,7 +191,7 @@ $("photo").onchange = async e => {
   const scanMode = mode, say = t => $("status").textContent = t;
   say("Reading cards… the first scan downloads about 40 MB.");
   try {
-    const found = await detectCards(file);
+    const found = await detectCards(file, (i, n) => say(`Reading cards… look ${i} of ${n}`));
     if (mode !== scanMode) return;
     const max = mode === "count" ? 5 : 6;
     let cards = found.slice(0, max);

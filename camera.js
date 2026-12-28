@@ -39,17 +39,44 @@ function loadModel() {
   return loading;
 }
 
-// Shrink the photo into a 640x640 square with gray padding.
-async function toTensor(file) {
-  const img = await createImageBitmap(file, { imageOrientation: "from-image" });
+// The whole photo, then four overlapping close-ups so small corners get bigger.
+function tiles(width, height) {
+  const w = Math.round(width * 0.6), h = Math.round(height * 0.6);
+  const list = [{ x: 0, y: 0, w: width, h: height }];
+  for (const y of [0, height - h])
+    for (const x of [0, width - w]) list.push({ x, y, w, h });
+  return list;
+}
+
+// Where a tile lands inside the 640x640 gray square.
+function fit(tile) {
+  const k = SIZE / Math.max(tile.w, tile.h);
+  return { k, left: (SIZE - tile.w * k) / 2, top: (SIZE - tile.h * k) / 2 };
+}
+
+// Convert boxes back to photo pixels, dropping corners sliced by a tile's edge.
+function toPhoto(boxes, tile, width, height) {
+  const { k, left, top } = fit(tile), edge = 2;
+  return boxes.map(b => ({
+    ...b,
+    x1: (b.x1 - left) / k + tile.x, x2: (b.x2 - left) / k + tile.x,
+    y1: (b.y1 - top) / k + tile.y, y2: (b.y2 - top) / k + tile.y,
+  })).filter(b => {
+    const m = edge / k;
+    return !(tile.x > 0 && b.x1 < tile.x + m) && !(tile.y > 0 && b.y1 < tile.y + m) &&
+      !(tile.x + tile.w < width && b.x2 > tile.x + tile.w - m) &&
+      !(tile.y + tile.h < height && b.y2 > tile.y + tile.h - m);
+  });
+}
+
+function toTensor(img, tile) {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = SIZE;
   const g = canvas.getContext("2d", { willReadFrequently: true });
   g.fillStyle = "rgb(114,114,114)";
   g.fillRect(0, 0, SIZE, SIZE);
-  const k = SIZE / Math.max(img.width, img.height);
-  const w = img.width * k, h = img.height * k;
-  g.drawImage(img, (SIZE - w) / 2, (SIZE - h) / 2, w, h);
+  const { k, left, top } = fit(tile);
+  g.drawImage(img, tile.x, tile.y, tile.w, tile.h, left, top, tile.w * k, tile.h * k);
   const rgba = g.getImageData(0, 0, SIZE, SIZE).data;
   const data = new Float32Array(3 * SIZE * SIZE);
   for (let i = 0; i < SIZE * SIZE; i++)
@@ -109,8 +136,17 @@ function guessCut(cards) {
   return cards.reduce((a, b) => gap(b) > gap(a) ? b : a).name;
 }
 
-async function detectCards(file) {
+async function detectCards(file, progress = () => {}) {
   const { session, names } = await loadModel();
-  const result = await session.run({ [session.inputNames[0]]: await toTensor(file) });
-  return toCards(decode(result[session.outputNames[0]]), names);
+  const img = await createImageBitmap(file, { imageOrientation: "from-image" });
+  const list = tiles(img.width, img.height), boxes = [];
+  for (const [i, tile] of list.entries()) {
+    progress(i + 1, list.length);
+    await new Promise(r => setTimeout(r)); // let the screen update
+    const result = await session.run({ [session.inputNames[0]]: toTensor(img, tile) });
+    boxes.push(...toPhoto(decode(result[session.outputNames[0]]), tile, img.width, img.height));
+  }
+  return toCards(boxes, names);
 }
+
+if (typeof module !== "undefined") module.exports = { tiles, fit, toPhoto, toCards };
