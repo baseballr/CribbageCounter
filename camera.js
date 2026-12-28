@@ -8,6 +8,7 @@ function loadScript(src) {
   return new Promise((ok, fail) => {
     const s = document.createElement("script");
     s.src = src;
+    s.crossOrigin = "anonymous"; // lets the offline cache keep it
     s.onload = ok;
     s.onerror = () => { s.remove(); fail(new Error("Could not load " + src)); };
     document.head.append(s);

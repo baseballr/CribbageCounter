@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Cribbage Counter</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#0d2f24">
 <style>
   :root{--bg:#0d2f24;--panel:#143f31;--line:#2a5c4a;--gold:#f4c542;--dim:#a8c4ba}
   *{box-sizing:border-box}
@@ -53,6 +56,16 @@
   dialog li{margin-bottom:5px}
   dialog form{position:sticky;top:0;float:right;padding-top:12px}
   dialog form button{padding:6px 12px;background:var(--gold);color:#000;font-weight:600}
+  #pForm{display:flex;gap:8px;justify-content:center;margin-top:10px}
+  #pGuess{width:110px;font:inherit;font-size:1.2rem;text-align:center;border:0;border-radius:8px;padding:8px}
+  #pForm button{padding:8px 18px;background:var(--gold);color:#000;font-weight:700}
+  #pResult{font-size:1.3rem;font-weight:700;margin:12px 0 0}
+  #pHow{list-style:none;padding:0;margin:10px 0 0;text-align:left}
+  #pHow li{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+  #pHow b{white-space:nowrap;color:var(--gold)}
+  #pHow small{display:block;color:var(--dim);font-size:.95rem}
+  footer{text-align:center;margin-top:16px}
+  footer button{padding:8px 14px;background:var(--panel);color:#fff}
   [hidden]{display:none!important}
 </style>
 </head>
@@ -116,9 +129,11 @@
   </ul>
 </dialog>
 <div class="seg">
-  <button id="count" aria-pressed="true">Count points</button>
-  <button id="discard" aria-pressed="false">What to discard</button>
+  <button id="count" aria-pressed="true">Count</button>
+  <button id="discard" aria-pressed="false">Discard</button>
+  <button id="practiceTab" aria-pressed="false">Practice</button>
 </div>
+<div id="main">
 <div class="seg">
   <button id="opt0"></button>
   <button id="opt1"></button>
@@ -139,6 +154,27 @@
 </div>
 <p id="status" aria-live="polite"></p>
 <div id="grid"></div>
+</div>
+
+<div id="practice" hidden>
+  <p class="hint">Count it yourself. The card with the gold border is the cut.</p>
+  <div class="panel">
+    <p class="sub" id="pKind"></p>
+    <div class="slots" id="pSlots"></div>
+    <form id="pForm">
+      <input id="pGuess" type="number" inputmode="numeric" min="0" max="29" placeholder="Points" aria-label="Your guess">
+      <button id="pCheck">Check</button>
+    </form>
+    <p id="pResult" aria-live="polite"></p>
+    <ul id="pHow"></ul>
+  </div>
+  <p class="hint" id="pStats" style="text-align:center"></p>
+</div>
+
+<footer>
+  <button id="offlineBtn">Save for offline use</button>
+  <p class="hint" id="offlineNote"></p>
+</footer>
 <script src="cribbage.js"></script>
 <script src="camera.js"></script>
 <script>
@@ -170,6 +206,9 @@ function reset() { picked = []; open = false; $("status").textContent = ""; }
 // Cards stay put when switching; each tab remembers its own hand/crib choice.
 const cribChoice = { count: false, discard: false };
 function setMode(m) {
+  $("main").hidden = false;
+  $("practice").hidden = true;
+  $("practiceTab").setAttribute("aria-pressed", false);
   cribChoice[mode] = isCrib;
   mode = m;
   isCrib = cribChoice[m];
@@ -227,9 +266,9 @@ function renderSlots() {
   }));
 }
 
-function renderHow(items) {
+function renderHow(items, list = $("how")) {
   let total = 0;
-  $("how").replaceChildren(...items.map(x => {
+  list.replaceChildren(...items.map(x => {
     total += x.points;
     const li = document.createElement("li");
     li.innerHTML = `<span>${x.label}<small>${x.cards.map(show).join(" ")}</small></span><b>+${x.points} = ${total}</b>`;
@@ -314,5 +353,7 @@ for (const b of document.querySelectorAll("[data-open]"))
   b.onclick = () => $(b.dataset.open).showModal();
 render();
 </script>
+<script src="practice.js"></script>
+<script src="offline.js"></script>
 </body>
 </html>
