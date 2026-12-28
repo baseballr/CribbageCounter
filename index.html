@@ -167,7 +167,16 @@ for (const s of SUITS) {
 }
 
 function reset() { picked = []; open = false; $("status").textContent = ""; }
-function setMode(m) { mode = m; isCrib = false; reset(); render(); }
+// Cards stay put when switching; each tab remembers its own hand/crib choice.
+const cribChoice = { count: false, discard: false };
+function setMode(m) {
+  cribChoice[mode] = isCrib;
+  mode = m;
+  isCrib = cribChoice[m];
+  open = false;
+  $("status").textContent = "";
+  render();
+}
 $("count").onclick = () => setMode("count");
 $("discard").onclick = () => setMode("discard");
 $("clear").onclick = () => { reset(); render(); };
@@ -204,10 +213,10 @@ $("photo").onchange = async e => {
 // Card slots. In count mode, tap a filled slot to make it the cut card.
 function renderSlots() {
   const counting = mode === "count";
-  const n = counting ? 5 : Math.max(5, picked.length);
+  const n = Math.max(5, picked.length);
   $("slots").replaceChildren(...Array.from({ length: n }, (_, i) => {
     const card = picked[i], b = document.createElement("button");
-    b.className = "slot" + (card ? " full" : "") + (card && red(card) ? " red" : "") + (counting && i === 4 ? " cut" : "");
+    b.className = "slot" + (card ? " full" : "") + (card && red(card) ? " red" : "") + (counting && i === 4 && n === 5 ? " cut" : "");
     b.textContent = card ? show(card) : counting && i === 4 ? "✂️" : "";
     if (card) b.onclick = () => {
       if (counting && picked.length === 5 && i !== 4) picked = [...picked.filter(c => c !== card), card];
@@ -278,6 +287,10 @@ function render() {
   $("howBtn").hidden = $("how").hidden = $("why").hidden = true;
   if (picked.length < 5) {
     out.innerHTML = `<span class="sub">${!counting ? "Add your 5 or 6 cards" : picked.length < 4 ? "Add your 4 cards" : "Now add the cut card"}</span>`;
+    return;
+  }
+  if (counting && picked.length > 5) {
+    out.innerHTML = '<span class="sub">Counting uses 5 cards. Tap one above to remove it. The last card is the cut.</span>';
     return;
   }
   if (counting) {
