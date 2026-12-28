@@ -195,7 +195,7 @@ $("photo").onchange = async e => {
     if (mode !== scanMode) return;
     const max = mode === "count" ? 5 : 6;
     let cards = found.slice(0, max);
-    picked = cards.map(c => c.name);
+    picked = inPhotoOrder(cards).map(c => c.name);
     if (mode === "count" && cards.length === 5) {
       const cut = guessCut(cards);
       picked = [...picked.filter(c => c !== cut), cut];

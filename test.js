@@ -36,4 +36,7 @@ for (const tile of [whole, ...close]) {
 const box = { x1: 0, y1: 0, x2: 10, y2: 10 };
 const seen = cam.toCards([{ ...box, cls: 0, score: 0.5 }, { ...box, cls: 1, score: 0.9 }], ["QS", "10S"]);
 assert.deepStrictEqual(seen.map(c => c.name), ["10S"]);
+const order = list => cam.inPhotoOrder(list).map(c => c.name).join();
+assert.strictEqual(order([{ name: "b", x: 200, y: 5 }, { name: "a", x: 10, y: 9 }]), "a,b");
+assert.strictEqual(order([{ name: "b", x: 5, y: 300 }, { name: "a", x: 30, y: 10 }]), "a,b");
 console.log("All tests passed");

@@ -136,6 +136,13 @@ function guessCut(cards) {
   return cards.reduce((a, b) => gap(b) > gap(a) ? b : a).name;
 }
 
+// Order cards as they're laid out: left to right, or top to bottom for a column.
+function inPhotoOrder(cards) {
+  const spread = k => Math.max(...cards.map(c => c[k])) - Math.min(...cards.map(c => c[k]));
+  const axis = spread("x") >= spread("y") ? "x" : "y";
+  return [...cards].sort((a, b) => a[axis] - b[axis]);
+}
+
 async function detectCards(file, progress = () => {}) {
   const { session, names } = await loadModel();
   const img = await createImageBitmap(file, { imageOrientation: "from-image" });
@@ -149,4 +156,4 @@ async function detectCards(file, progress = () => {}) {
   return toCards(boxes, names);
 }
 
-if (typeof module !== "undefined") module.exports = { tiles, fit, toPhoto, toCards };
+if (typeof module !== "undefined") module.exports = { tiles, fit, toPhoto, toCards, inPhotoOrder };
